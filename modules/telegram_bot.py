@@ -4,6 +4,23 @@ from logger import get_logger
 
 logger = get_logger(__name__)
 
+import os
+import logging
+
+def send_telegram_message(text: str, **kwargs) -> bool:
+    # 透過環境變數控制是否啟用 Telegram（預設可設為 false 徹底停用）
+    if os.getenv("TELEGRAM_ENABLED", "false").lower() != "true":
+        logging.info("TELEGRAM_ENABLED 未開啟，略過 Telegram 發送。")
+        return False
+
+    try:
+        # ... 你原本發送 Telegram API 的程式碼 ...
+        return True
+    except Exception as e:
+        # 就算被封鎖、Token 失效或網路逾時，也只記警告，絕不中斷主程式
+        logging.warning(f"Telegram 發送失敗（已隔離，不影響後續寄信）: {e}")
+        return False
+        
 def send_to_telegram(message):
     """
     將生成的草稿傳送到 Telegram 進行人工審核

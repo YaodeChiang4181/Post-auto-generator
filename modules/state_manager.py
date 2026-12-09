@@ -15,6 +15,17 @@ import re
 
 POS_TAGS = {"n", "v", "adj", "adv", "prep", "pron", "conj", "interj", "vt", "vi"}
 
+def _sanitize_for_pg(obj):
+    """遞迴移除 PostgreSQL 不支援的 NUL (\x00) 與非法控制字元"""
+    if isinstance(obj, str):
+        # 移除 \x00 空字元
+        return obj.replace("\x00", "").replace("\\u0000", "")
+    elif isinstance(obj, dict):
+        return {k: _sanitize_for_pg(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [_sanitize_for_pg(item) for item in obj]
+    return obj
+
 def normalize_text(text: str) -> str:
     """
     Standardize text by lowercasing, removing extra whitespaces,
@@ -535,9 +546,20 @@ class StateManager:
                 for row in rows:
                     titles.append(f"【{row[1]}】{row[0]} (發布時間: {row[2].strftime('%Y-%m-%d %H:%M')})")
                 return titles
+def _sanitize_for_pg(obj):
+    if isinstance(obj, str):
+        return obj.replace("\x00", "").replace("\\u0000", "")
+    if isinstance(obj, dict):
+        return {k: _sanitize_for_pg(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize_for_pg(item) for item in obj]
+    return obj
 
     def enqueue_business_story_retry(self, company, metrics, error):
         """Persist a failed story-generation job for a later scheduled retry."""
+        company = _sanitize_for_pg(company)
+        metrics = _sanitize_for_pg(metrics)
+        error = _sanitize_for_pg(str(error))
         run_date = datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat()
         job_key = f"business-story:{run_date}:{company.get('stock_id', 'unknown')}"
         payload = {"company": company, "metrics": metrics}
